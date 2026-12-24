@@ -1,0 +1,15 @@
+create table auth_identities (
+    id uuid primary key, --uuidv7
+    fk_user_id uuik not null,
+    provider_id smallint not null references auth_providers(id),
+    provider_subject text not null,
+    provider_email text,
+    provider_email_verified boolean not null default false,
+    created_at timestamptz not null default now(),
+    last_login_at timestamptz,
+    password_hash text null,
+    constraint auth_identities_provider_sub_unique unique(provider_id, provider_subject),
+    constraint auth_identities_user_provider_unique unique(fk_user_id, provider_id)
+);
+
+create index auth_identities_user_id_idx on auth_identities(fk_user_id);
