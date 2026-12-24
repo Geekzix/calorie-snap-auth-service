@@ -1,5 +1,7 @@
 create table roles (
-    id smallint generated always as identity primary key,
+    id uuid primary key default gen_random_uuid(),
     name varchar(50) not null unique,
-    desc varchar(100) not null
-)
+    description varchar(100) not null,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);

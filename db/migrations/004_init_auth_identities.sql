@@ -1,6 +1,6 @@
 create table auth_identities (
     id uuid primary key, --uuidv7
-    fk_user_id uuik not null,
+    fk_user_id uuik not null references users(id),
     provider_id smallint not null references auth_providers(id),
     provider_subject text not null,
     provider_email text,
