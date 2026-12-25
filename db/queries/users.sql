@@ -1,5 +1,5 @@
 -- name: CreateUser :one
-INSERT INTO users (id, email, phone, fk_role_id, display_name)
+INSERT INTO users (id, email, phone, role_id, display_name)
 VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
 

@@ -10,7 +10,7 @@ import (
 
 type AuthIdentity struct {
 	ID                    pgtype.UUID        `json:"id"`
-	FkUserID              any                `json:"fk_user_id"`
+	UserID                any                `json:"user_id"`
 	ProviderID            int16              `json:"provider_id"`
 	ProviderSubject       string             `json:"provider_subject"`
 	ProviderEmail         pgtype.Text        `json:"provider_email"`
@@ -18,6 +18,7 @@ type AuthIdentity struct {
 	CreatedAt             pgtype.Timestamptz `json:"created_at"`
 	LastLoginAt           pgtype.Timestamptz `json:"last_login_at"`
 	PasswordHash          pgtype.Text        `json:"password_hash"`
+	IsDeleted             bool               `json:"is_deleted"`
 }
 
 type AuthProvider struct {
@@ -30,7 +31,7 @@ type AuthProvider struct {
 
 type RefreshToken struct {
 	ID                pgtype.UUID        `json:"id"`
-	FkSessionID       pgtype.UUID        `json:"fk_session_id"`
+	SessionID         pgtype.UUID        `json:"session_id"`
 	TokenHash         string             `json:"token_hash"`
 	IssuedAt          pgtype.Timestamptz `json:"issued_at"`
 	ExpriesAt         pgtype.Timestamptz `json:"expries_at"`
@@ -49,7 +50,7 @@ type Role struct {
 
 type Session struct {
 	ID            pgtype.UUID        `json:"id"`
-	FkUserID      pgtype.UUID        `json:"fk_user_id"`
+	UserID        pgtype.UUID        `json:"user_id"`
 	DeviceName    pgtype.Text        `json:"device_name"`
 	Platform      pgtype.Text        `json:"platform"`
 	AppVersion    pgtype.Text        `json:"app_version"`
@@ -67,10 +68,11 @@ type User struct {
 	ID              pgtype.UUID        `json:"id"`
 	Email           string             `json:"email"`
 	Phone           string             `json:"phone"`
-	FkRoleID        int16              `json:"fk_role_id"`
+	RoleID          int16              `json:"role_id"`
 	DisplayName     pgtype.Text        `json:"display_name"`
 	Status          string             `json:"status"`
 	EmailVerifiedAt pgtype.Timestamptz `json:"email_verified_at"`
+	IsDeleted       bool               `json:"is_deleted"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }

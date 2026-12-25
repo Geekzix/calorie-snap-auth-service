@@ -12,16 +12,16 @@ import (
 )
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (id, email, phone, fk_role_id, display_name)
+INSERT INTO users (id, email, phone, role_id, display_name)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, email, phone, fk_role_id, display_name, status, email_verified_at, created_at, updated_at
+RETURNING id, email, phone, role_id, display_name, status, email_verified_at, is_deleted, created_at, updated_at
 `
 
 type CreateUserParams struct {
 	ID          pgtype.UUID `json:"id"`
 	Email       string      `json:"email"`
 	Phone       string      `json:"phone"`
-	FkRoleID    int16       `json:"fk_role_id"`
+	RoleID      int16       `json:"role_id"`
 	DisplayName pgtype.Text `json:"display_name"`
 }
 
@@ -30,7 +30,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.ID,
 		arg.Email,
 		arg.Phone,
-		arg.FkRoleID,
+		arg.RoleID,
 		arg.DisplayName,
 	)
 	var i User
@@ -38,10 +38,11 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.ID,
 		&i.Email,
 		&i.Phone,
-		&i.FkRoleID,
+		&i.RoleID,
 		&i.DisplayName,
 		&i.Status,
 		&i.EmailVerifiedAt,
+		&i.IsDeleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -49,7 +50,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 }
 
 const getUserByEmailOrPhone = `-- name: GetUserByEmailOrPhone :one
-SELECT id, email, phone, fk_role_id, display_name, status, email_verified_at, created_at, updated_at FROM users
+SELECT id, email, phone, role_id, display_name, status, email_verified_at, is_deleted, created_at, updated_at FROM users
 WHERE
     ($1::text IS NOT NULL AND email = $1)
     OR
@@ -69,10 +70,11 @@ func (q *Queries) GetUserByEmailOrPhone(ctx context.Context, arg GetUserByEmailO
 		&i.ID,
 		&i.Email,
 		&i.Phone,
-		&i.FkRoleID,
+		&i.RoleID,
 		&i.DisplayName,
 		&i.Status,
 		&i.EmailVerifiedAt,
+		&i.IsDeleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -80,7 +82,7 @@ func (q *Queries) GetUserByEmailOrPhone(ctx context.Context, arg GetUserByEmailO
 }
 
 const getUserById = `-- name: GetUserById :one
-SELECT id, email, phone, fk_role_id, display_name, status, email_verified_at, created_at, updated_at FROM users WHERE id = $1 LIMIT 1
+SELECT id, email, phone, role_id, display_name, status, email_verified_at, is_deleted, created_at, updated_at FROM users WHERE id = $1 LIMIT 1
 `
 
 func (q *Queries) GetUserById(ctx context.Context, id pgtype.UUID) (User, error) {
@@ -90,10 +92,11 @@ func (q *Queries) GetUserById(ctx context.Context, id pgtype.UUID) (User, error)
 		&i.ID,
 		&i.Email,
 		&i.Phone,
-		&i.FkRoleID,
+		&i.RoleID,
 		&i.DisplayName,
 		&i.Status,
 		&i.EmailVerifiedAt,
+		&i.IsDeleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

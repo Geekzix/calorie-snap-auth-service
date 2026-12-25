@@ -1,6 +1,6 @@
 create table sessions (
     id uuid primary key default gen_random_uuid(),
-    fk_user_id uuid not null references users(id),
+    user_id uuid not null references users(id),
     device_name text,
     platform text,
     app_version text,
