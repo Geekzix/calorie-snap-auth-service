@@ -5,16 +5,22 @@ import (
 	"time"
 )
 
-type Config struct {
-	// http server config
+type HTTPConfig struct {
 	HttpAddr     string
 	ReadTimeout  time.Duration
 	WriteTimeout time.Duration
 	IdleTimeout  time.Duration
+}
 
-	// auth server shut down timeout config
-	ShutdownTimeout time.Duration
+type APIConfig struct {
+	ClientIPHeader string
+}
+
+type Config struct {
+	HTTP            HTTPConfig
+	ShutdownTimeout time.Duration // auth server shut down timeout config
 	DbUrl           string
+	API             APIConfig
 }
 
 func AppEnv() string {
@@ -22,27 +28,41 @@ func AppEnv() string {
 }
 
 func Load() (*Config, error) {
-	cfg := &Config{
+	// HTTP Server Config
+	HTTP := HTTPConfig{
 		HttpAddr:     getEnvString("HTTP_ADDR", ":8080"),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 15 * time.Second,
 		IdleTimeout:  60 * time.Second,
-
-		ShutdownTimeout: 10 * time.Second,
-		DbUrl:           getEnvString("DB_URL", "postgres://app_user:pwd@localhost:5432/auth_db"),
 	}
 
 	var err error
+	if HTTP.ReadTimeout, err = getEnvDuration("HTTP_READ_TIMEOUT", 10*time.Second); err != nil {
+		return nil, err
+	}
+	if HTTP.WriteTimeout, err = getEnvDuration("HTTP_WRITE_TIMEOUT", 15*time.Second); err != nil {
+		return nil, err
+	}
+	if HTTP.IdleTimeout, err = getEnvDuration("HTTP_IDLE_TIMEOUT", 60*time.Second); err != nil {
+		return nil, err
+	}
 
-	if cfg.ReadTimeout, err = getEnvDuration("HTTP_READ_TIMEOUT", 10*time.Second); err != nil {
-		return nil, err
+	/*
+	* ClientIPHeader for client remote ip, Proxy like Traefik, Ingress Nginx, sets X-Forward-For, X-Real-IP header for client ip (when externalTrafficPolicy: Local is set)
+	* Or use middleware.ClientIPFromXFFTrustedProxies(1) if you have 1 proxy layer
+	* Or use CF-Connecting-IP if you have cloudfalre.
+	 */
+	API := APIConfig{
+		ClientIPHeader: getEnvString("CLIENT_IP_HEADER", "X-Forward-For"),
 	}
-	if cfg.WriteTimeout, err = getEnvDuration("HTTP_WRITE_TIMEOUT", 15*time.Second); err != nil {
-		return nil, err
+
+	cfg := &Config{
+		HTTP:            HTTP,
+		ShutdownTimeout: 10 * time.Second,
+		API:             API,
+		DbUrl:           getEnvString("DB_URL", ""),
 	}
-	if cfg.IdleTimeout, err = getEnvDuration("HTTP_IDLE_TIMEOUT", 60*time.Second); err != nil {
-		return nil, err
-	}
+
 	if cfg.ShutdownTimeout, err = getEnvDuration("SHUTDOWN_TIMEOUT", 10*time.Second); err != nil {
 		return nil, err
 	}
