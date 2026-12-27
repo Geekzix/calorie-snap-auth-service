@@ -63,5 +63,11 @@ func NewRouter(deps *RouterDeps) http.Handler {
 		_, _ = w.Write([]byte(`{"status" : "ok"}`))
 	})
 
+	r.Get("/.well-known/jwks.json", deps.JWKSHandler)
+
+	r.Route("/api/v1", func(r chi.Router) {
+		r.Mount("/auth", deps.AuthHandler.Routes(deps.AuthMiddleware))
+	})
+
 	return r
 }
