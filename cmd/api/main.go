@@ -33,7 +33,7 @@ func main() {
 
 	handler := server.NewRouter(&server.RouterDeps{
 		AuthHandler:  auth.NewAuthHandler(),
-		AllowOrigins: []string{"http://localhost:3000/"},
+		AllowOrigins: cfg.API.AllowOrigins,
 		ApiCfg:       &cfg.API,
 	})
 

@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strings"
 	"time"
 )
 
@@ -14,6 +15,7 @@ type HTTPConfig struct {
 
 type APIConfig struct {
 	ClientIPHeader string
+	AllowOrigins   []string
 }
 
 type Config struct {
@@ -54,6 +56,7 @@ func Load() (*Config, error) {
 	 */
 	API := APIConfig{
 		ClientIPHeader: getEnvString("CLIENT_IP_HEADER", "X-Forward-For"),
+		AllowOrigins:   getEnvSlice("ALLOWED_ORIGINS", []string{"http://localhost:3000"}),
 	}
 
 	cfg := &Config{
@@ -68,6 +71,28 @@ func Load() (*Config, error) {
 	}
 
 	return cfg, nil
+}
+
+func getEnvSlice(key string, fallback []string) []string {
+	if key == "" {
+		return fallback
+	}
+
+	value := os.Getenv(key)
+	if value == "" {
+		return fallback
+	}
+
+	parts := strings.Split(value, ",")
+	result := make([]string, 0, len(parts))
+	for _, part := range parts {
+		trimmed := strings.TrimSpace(part)
+		if trimmed != "" {
+			result = append(result, trimmed)
+		}
+	}
+
+	return result
 }
 
 func getEnvDuration(key string, fallback time.Duration) (time.Duration, error) {
