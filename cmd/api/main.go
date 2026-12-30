@@ -11,7 +11,9 @@ import (
 
 	"github.com/Geekzix/auth-service/internal/auth"
 	"github.com/Geekzix/auth-service/internal/config"
+	"github.com/Geekzix/auth-service/internal/middleware"
 	"github.com/Geekzix/auth-service/internal/server"
+	"github.com/Geekzix/auth-service/internal/token"
 )
 
 func main() {
@@ -25,16 +27,38 @@ func main() {
 	// set global logger
 	slog.SetDefault(logger)
 
+	// load config
 	cfg, err := config.Load()
 	if err != nil {
 		slog.Error("load config failed", "error", err)
 		os.Exit(1)
 	}
 
+	// load keys
+	keysSet, err := token.LoadKeySet(token.KeySetConfig{
+		Active: token.KeySpec{
+			ID:       cfg.JWT.ActiveKeyID,
+			PEM:      cfg.JWT.ActivePriv.PEM,
+			FilePath: cfg.JWT.ActivePriv.FilePath,
+		},
+		Previous: []token.KeySpec{
+			{
+				ID:       cfg.JWT.PrevKeyID,
+				PEM:      cfg.JWT.PrevPub.PEM,
+				FilePath: cfg.JWT.PrevPub.FilePath,
+			},
+		},
+		AllowEphemeral: cfg.JWT.AllowEmphemeralKey,
+	})
+
+	jwtMgr, err := token.NewManager(keysSet, cfg.JWT.Issuer, cfg.JWT.AccessTTL)
+
 	handler := server.NewRouter(&server.RouterDeps{
-		AuthHandler:  auth.NewAuthHandler(),
-		AllowOrigins: cfg.API.AllowOrigins,
-		ApiCfg:       &cfg.API,
+		AuthHandler:    auth.NewAuthHandler(),
+		JWKSHandler:    jwtMgr.ServeJWKS,
+		AuthMiddleware: middleware.RequireAuth(jwtMgr),
+		AllowOrigins:   cfg.API.AllowOrigins,
+		ApiCfg:         &cfg.API,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

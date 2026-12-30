@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -18,11 +19,38 @@ type APIConfig struct {
 	AllowOrigins   []string
 }
 
+type KeyInfo struct {
+	PEM      string
+	FilePath string
+}
+
+type JWTConfig struct {
+	AllowEmphemeralKey bool
+	ActiveKeyID        string
+	ActivePriv         KeyInfo
+
+	PrevKeyID string
+	PrevPub   KeyInfo
+
+	Issuer     string
+	AccessTTL  time.Duration
+	RefreshTTL time.Duration
+}
+
+type DbConfig struct {
+	URL                   string
+	MaxConn               int32
+	MinConn               int32
+	MaxConnLifeTime       time.Duration
+	MaxConnLifeTimeJitter time.Duration
+}
+
 type Config struct {
 	HTTP            HTTPConfig
 	ShutdownTimeout time.Duration // auth server shut down timeout config
-	DbUrl           string
 	API             APIConfig
+	JWT             JWTConfig
+	DB              DbConfig
 }
 
 func AppEnv() string {
@@ -59,11 +87,41 @@ func Load() (*Config, error) {
 		AllowOrigins:   getEnvSlice("ALLOWED_ORIGINS", []string{"http://localhost:3000"}),
 	}
 
+	// JWT & Token Config
+	jwtCfg := JWTConfig{
+		AllowEmphemeralKey: AppEnv() == "dev" || AppEnv() == "development",
+		ActiveKeyID:        getEnvString("JWT_ACTIVE_KEY_ID", ""),
+		ActivePriv: KeyInfo{
+			PEM:      getEnvString("JWT_ACTIVE_PRIV_PEM", ""),
+			FilePath: getEnvString("JWT_ACTIVE_PRIV_PATH", ""),
+		},
+		PrevKeyID: getEnvString("JWT_PREV_KEY_ID", ""),
+		PrevPub: KeyInfo{
+			PEM:      getEnvString("JWT_PREV_PUB_PEM", ""),
+			FilePath: getEnvString("JWT_PREV_PUB_PATH", ""),
+		},
+		Issuer: getEnvString("JWT_ISSUER", "calorie-snap-auth-server"),
+	}
+
+	if jwtCfg.AccessTTL, err = getEnvDuration("JWT_ACCESS_TTL", 15*time.Minute); err != nil {
+		return nil, err
+	}
+
+	if jwtCfg.RefreshTTL, err = getEnvDuration("JWT_REFRESH_TTL", 7*24*time.Hour); err != nil {
+		return nil, err
+	}
+
+	dbCfg := DbConfig{
+		URL: getEnvString("DB_URL", ""),
+		MaxConn: ,
+	}
+
 	cfg := &Config{
 		HTTP:            HTTP,
 		ShutdownTimeout: 10 * time.Second,
 		API:             API,
-		DbUrl:           getEnvString("DB_URL", ""),
+		JWT:             jwtCfg,
+		DB:              dbCfg,
 	}
 
 	if cfg.ShutdownTimeout, err = getEnvDuration("SHUTDOWN_TIMEOUT", 10*time.Second); err != nil {
@@ -71,6 +129,17 @@ func Load() (*Config, error) {
 	}
 
 	return cfg, nil
+}
+
+func getEnvInt32 (key, fallback string, base, bitsize int) {
+	converter := func(value string, baze, bitsze int) {
+		
+	}
+	value := os.Getenv(key)
+	if value == "" {
+		return 
+	}
+	
 }
 
 func getEnvSlice(key string, fallback []string) []string {

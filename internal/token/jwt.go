@@ -24,7 +24,7 @@ type Manager struct {
 
 type CustomClaims struct {
 	jwt.RegisteredClaims
-	// Add optional claims like Roles or Scopes here if needed
+	// Add optional claims like Roles or Scopes here
 }
 
 type jwk struct {
