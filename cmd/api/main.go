@@ -15,13 +15,21 @@ import (
 	"github.com/Geekzix/auth-service/internal/middleware"
 	"github.com/Geekzix/auth-service/internal/server"
 	"github.com/Geekzix/auth-service/internal/token"
+	"github.com/joho/godotenv"
 )
 
 func main() {
 
+	// only for local run
+	err := godotenv.Load()
+	if err != nil {
+		slog.Error("No .env file found")
+		os.Exit(1)
+	}
+
 	logJsonHandler := slog.NewJSONHandler(os.Stdout, nil)
 	logger := slog.New(logJsonHandler).With(
-		slog.String("service", "auth-service"),
+		slog.String("svc", "auth-service"),
 		slog.String("env", config.AppEnv()),
 	)
 
@@ -34,6 +42,8 @@ func main() {
 		slog.Error("load config failed", "error", err)
 		os.Exit(1)
 	}
+
+	slog.Info("Config loaded successfuly.")
 
 	// load keys
 	keysSet, err := token.LoadKeySet(token.KeySetConfig{
@@ -59,8 +69,15 @@ func main() {
 
 	// db connect
 	db, err := infra.Connect(ctx, cfg.DB)
+	if err != nil {
+		slog.Error("db connection failed", "error", err)
+		os.Exit(1)
+	}
+
+	slog.Info("DB successfuly connected")
+
 	handler := server.NewRouter(&server.RouterDeps{
-		AuthHandler:    auth.NewAuthHandler(),
+		AuthHandler:    auth.NewAuthHandler(auth.NewRegisterService(db)),
 		JWKSHandler:    jwtMgr.ServeJWKS,
 		AuthMiddleware: middleware.RequireAuth(jwtMgr),
 		AllowOrigins:   cfg.API.AllowOrigins,
@@ -80,16 +97,16 @@ func main() {
 
 	serverErrorsChan := make(chan error, 1)
 	go func() {
-		slog.Info("server is up and running", "address", httpCfg.HttpAddr)
+		slog.Info("Server is up and running", "address", httpCfg.HttpAddr)
 		serverErrorsChan <- server.ListenAndServe()
 	}()
 
 	select {
 	case <-ctx.Done():
-		slog.Info("shutdown signal received.")
+		slog.Info("Shutdown signal received.")
 	case err := <-serverErrorsChan:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			slog.Error("http server crashed", "error", err)
+			slog.Error("Http server crashed", "error", err)
 			os.Exit(1)
 		}
 	}
@@ -98,9 +115,9 @@ func main() {
 	defer cancel()
 
 	if err := server.Shutdown(shutdownCtx); err != nil {
-		slog.Error("graceful shutdown failed", "error", err)
+		slog.Error("Graceful shutdown failed", "error", err)
 		if closeErr := server.Close(); closeErr != nil {
-			slog.Error("server close failed", "error", closeErr)
+			slog.Error("Server close failed", "error", closeErr)
 		}
 		os.Exit(1)
 	}

@@ -21,7 +21,7 @@ type CreateUserParams struct {
 	ID          pgtype.UUID `json:"id"`
 	Email       string      `json:"email"`
 	Phone       string      `json:"phone"`
-	RoleID      int16       `json:"role_id"`
+	RoleID      pgtype.UUID `json:"role_id"`
 	DisplayName pgtype.Text `json:"display_name"`
 }
 

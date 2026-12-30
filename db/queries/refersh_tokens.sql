@@ -1,7 +1,7 @@
 -- name: CreateRefreshToken :one
 INSERT INTO refresh_tokens
-    (id, session_id, token_hash, family_id, expires_at)
-VALUES ($1, $2, $3, $4, $5)
+    (id, session_id, token_hash, expries_at)
+VALUES ($1, $2, $3, $4)
 RETURNING *;
 
 -- name: GetRefreshTokenByHash :one
@@ -21,10 +21,10 @@ UPDATE refresh_tokens
 SET revoked_at = NOW()
 WHERE session_id = $1 AND revoked_at IS NULL;
 
--- name: RevokeRefreshTokenFamily :execrows
-UPDATE refresh_tokens
-SET revoked_at = COALESCE(revoked_at, NOW())
-WHERE family_id = $1;
+-- -- name: RevokeRefreshTokenFamily :execrows
+-- UPDATE refresh_tokens
+-- SET revoked_at = COALESCE(revoked_at, NOW())
+-- WHERE family_id = $1;
 
 -- name: RotateRefreshToken :execrows
 UPDATE refresh_tokens

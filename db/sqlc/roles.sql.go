@@ -65,6 +65,23 @@ func (q *Queries) GetAllRoles(ctx context.Context) ([]Role, error) {
 	return items, nil
 }
 
+const getRoleByName = `-- name: GetRoleByName :one
+SELECT id, name, description, created_at, updated_at FROM roles WHERE name = $1 LIMIT 1
+`
+
+func (q *Queries) GetRoleByName(ctx context.Context, name string) (Role, error) {
+	row := q.db.QueryRow(ctx, getRoleByName, name)
+	var i Role
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const updateRole = `-- name: UpdateRole :exec
 UPDATE roles
 SET

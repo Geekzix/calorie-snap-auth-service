@@ -20,7 +20,7 @@ RETURNING id, user_id, provider_id, provider_subject, provider_email, provider_e
 
 type CreateAuthIdentityParams struct {
 	ID                    pgtype.UUID        `json:"id"`
-	UserID                any                `json:"user_id"`
+	UserID                pgtype.UUID        `json:"user_id"`
 	ProviderID            int16              `json:"provider_id"`
 	ProviderSubject       string             `json:"provider_subject"`
 	ProviderEmail         pgtype.Text        `json:"provider_email"`
@@ -62,7 +62,7 @@ UPDATE auth_identities SET is_deleted = true WHERE id = $1 AND user_id = $2
 
 type DeleteAuthIdentityForUserParams struct {
 	ID     pgtype.UUID `json:"id"`
-	UserID any         `json:"user_id"`
+	UserID pgtype.UUID `json:"user_id"`
 }
 
 func (q *Queries) DeleteAuthIdentityForUser(ctx context.Context, arg DeleteAuthIdentityForUserParams) error {
@@ -99,6 +99,23 @@ func (q *Queries) GetAuthIdentityByProviderSub(ctx context.Context, arg GetAuthI
 	return i, err
 }
 
+const getAuthProviderByCode = `-- name: GetAuthProviderByCode :one
+SELECT id, code, display_name, enabled, created_at FROM auth_providers WHERE code = $1 AND enabled = true LIMIT 1
+`
+
+func (q *Queries) GetAuthProviderByCode(ctx context.Context, code string) (AuthProvider, error) {
+	row := q.db.QueryRow(ctx, getAuthProviderByCode, code)
+	var i AuthProvider
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.DisplayName,
+		&i.Enabled,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listAuthIdenttiesByUser = `-- name: ListAuthIdenttiesByUser :many
 SELECT ai.id, ai.user_id, ai.provider_id, ai.provider_subject, ai.provider_email, ai.provider_email_verified, ai.created_at, ai.last_login_at, ai.password_hash, ai.is_deleted, ap.code AS provider_code, ap.display_name AS provider_name 
 FROM auth_identities ai
@@ -109,7 +126,7 @@ ORDER BY ai.created_at
 
 type ListAuthIdenttiesByUserRow struct {
 	ID                    pgtype.UUID        `json:"id"`
-	UserID                any                `json:"user_id"`
+	UserID                pgtype.UUID        `json:"user_id"`
 	ProviderID            int16              `json:"provider_id"`
 	ProviderSubject       string             `json:"provider_subject"`
 	ProviderEmail         pgtype.Text        `json:"provider_email"`
@@ -122,7 +139,7 @@ type ListAuthIdenttiesByUserRow struct {
 	ProviderName          string             `json:"provider_name"`
 }
 
-func (q *Queries) ListAuthIdenttiesByUser(ctx context.Context, userID any) ([]ListAuthIdenttiesByUserRow, error) {
+func (q *Queries) ListAuthIdenttiesByUser(ctx context.Context, userID pgtype.UUID) ([]ListAuthIdenttiesByUserRow, error) {
 	rows, err := q.db.Query(ctx, listAuthIdenttiesByUser, userID)
 	if err != nil {
 		return nil, err

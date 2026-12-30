@@ -10,7 +10,7 @@ import (
 
 type AuthIdentity struct {
 	ID                    pgtype.UUID        `json:"id"`
-	UserID                any                `json:"user_id"`
+	UserID                pgtype.UUID        `json:"user_id"`
 	ProviderID            int16              `json:"provider_id"`
 	ProviderSubject       string             `json:"provider_subject"`
 	ProviderEmail         pgtype.Text        `json:"provider_email"`
@@ -68,7 +68,7 @@ type User struct {
 	ID              pgtype.UUID        `json:"id"`
 	Email           string             `json:"email"`
 	Phone           string             `json:"phone"`
-	RoleID          int16              `json:"role_id"`
+	RoleID          pgtype.UUID        `json:"role_id"`
 	DisplayName     pgtype.Text        `json:"display_name"`
 	Status          string             `json:"status"`
 	EmailVerifiedAt pgtype.Timestamptz `json:"email_verified_at"`

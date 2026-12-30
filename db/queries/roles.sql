@@ -13,3 +13,6 @@ WHERE id = $1;
 
 -- name: GetAllRoles :many
 SELECT * FROM roles ORDER BY updated_at DESC;
+
+-- name: GetRoleByName :one
+SELECT * FROM roles WHERE name = $1 LIMIT 1;

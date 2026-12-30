@@ -9,6 +9,9 @@ SELECT * FROM auth_identities
 WHERE provider_id = $1 AND provider_subject = $2
 LIMIT 1;
 
+-- name: GetAuthProviderByCode :one
+SELECT * FROM auth_providers WHERE code = $1 AND enabled = true LIMIT 1;
+
 
 -- name: ListAuthIdenttiesByUser :many
 SELECT ai.*, ap.code AS provider_code, ap.display_name AS provider_name 
