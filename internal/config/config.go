@@ -5,7 +5,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unsafe"
 )
+
+type Numeric interface {
+	~int | ~int16 | ~int32 | ~int64 | ~float32 | ~float64
+}
 
 type HTTPConfig struct {
 	HttpAddr     string
@@ -41,8 +46,11 @@ type DbConfig struct {
 	URL                   string
 	MaxConn               int32
 	MinConn               int32
+	ConnTimeOut           time.Duration
 	MaxConnLifeTime       time.Duration
 	MaxConnLifeTimeJitter time.Duration
+	MaxConnIdleTime       time.Duration
+	HealthCheckPeriod     time.Duration
 }
 
 type Config struct {
@@ -111,11 +119,34 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	// db config
 	dbCfg := DbConfig{
 		URL: getEnvString("DB_URL", ""),
-		MaxConn: ,
 	}
 
+	if dbCfg.MaxConn, err = getEnvValue("DB_MAX_CONN", int32(50)); err != nil {
+		return nil, err
+	}
+	if dbCfg.MinConn, err = getEnvValue("DB_MIN_CONN", int32(5)); err != nil {
+		return nil, err
+	}
+
+	if dbCfg.ConnTimeOut, err = getEnvDuration("DB_CONN_TIMEOUT", 10*time.Second); err != nil {
+		return nil, err
+	}
+
+	if dbCfg.MaxConnLifeTime, err = getEnvDuration("DB_MAX_CONN_LIFETIME", 30*time.Minute); err != nil {
+		return nil, err
+	}
+	if dbCfg.MaxConnIdleTime, err = getEnvDuration("DB_MAX_CONN_IDLE_TIME", 15*time.Minute); err != nil {
+		return nil, err
+	}
+
+	if dbCfg.HealthCheckPeriod, err = getEnvDuration("DB_HEALTH_CHECK_PERIOD", 1*time.Minute); err != nil {
+		return nil, err
+	}
+
+	////
 	cfg := &Config{
 		HTTP:            HTTP,
 		ShutdownTimeout: 10 * time.Second,
@@ -131,15 +162,28 @@ func Load() (*Config, error) {
 	return cfg, nil
 }
 
-func getEnvInt32 (key, fallback string, base, bitsize int) {
-	converter := func(value string, baze, bitsze int) {
-		
-	}
+func getEnvValue[T Numeric](key string, fallback T) (T, error) {
+
 	value := os.Getenv(key)
 	if value == "" {
-		return 
+		return fallback, nil
 	}
-	
+
+	bitSize := int(unsafe.Sizeof(T(0)) * 8)
+	switch any(T(0)).(type) {
+	case float32, float64:
+		val, err := strconv.ParseFloat(value, bitSize)
+		if err != nil {
+			return fallback, err
+		}
+		return T(val), nil
+	default:
+		val, err := strconv.ParseInt(value, 10, bitSize)
+		if err != nil {
+			return fallback, err
+		}
+		return T(val), nil
+	}
 }
 
 func getEnvSlice(key string, fallback []string) []string {

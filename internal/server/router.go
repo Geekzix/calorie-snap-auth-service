@@ -1,7 +1,6 @@
 package server
 
 import (
-	"database/sql"
 	"net/http"
 	"time"
 
@@ -10,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type RouterDeps struct {
@@ -17,7 +17,7 @@ type RouterDeps struct {
 	JWKSHandler    http.HandlerFunc
 	AuthMiddleware func(http.Handler) http.Handler
 	AllowOrigins   []string
-	Db             *sql.DB
+	Db             *pgxpool.Pool
 	ApiCfg         *config.APIConfig
 }
 

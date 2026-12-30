@@ -11,6 +11,7 @@ import (
 
 	"github.com/Geekzix/auth-service/internal/auth"
 	"github.com/Geekzix/auth-service/internal/config"
+	"github.com/Geekzix/auth-service/internal/infra"
 	"github.com/Geekzix/auth-service/internal/middleware"
 	"github.com/Geekzix/auth-service/internal/server"
 	"github.com/Geekzix/auth-service/internal/token"
@@ -53,16 +54,19 @@ func main() {
 
 	jwtMgr, err := token.NewManager(keysSet, cfg.JWT.Issuer, cfg.JWT.AccessTTL)
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// db connect
+	db, err := infra.Connect(ctx, cfg.DB)
 	handler := server.NewRouter(&server.RouterDeps{
 		AuthHandler:    auth.NewAuthHandler(),
 		JWKSHandler:    jwtMgr.ServeJWKS,
 		AuthMiddleware: middleware.RequireAuth(jwtMgr),
 		AllowOrigins:   cfg.API.AllowOrigins,
 		ApiCfg:         &cfg.API,
+		Db:             db,
 	})
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	httpCfg := cfg.HTTP
 
