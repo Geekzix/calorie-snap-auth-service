@@ -6,21 +6,21 @@ OTP routes are under `/api/v1/auth`. Use HTTPS outside local development.
 sequenceDiagram
     participant C as Client
     participant A as Auth API
-    participant D as PostgreSQL
-    participant N as Notification sender
-    C->>A: POST /check-email
+    participant D as Database
+    participant N as Notifier
+    C->>A: Check email
     A->>D: Look up normalized email
-    A-->>C: {exists:false}
-    C->>A: POST /register/request-otp
-    A->>D: Check resend limits; save HMAC and expiry
-    A->>N: Send code over selected channel
-    N-->>C: OTP
-    C->>A: POST /register/verify-otp
-    A->>D: HMAC submitted code; compare; consume challenge
-    A-->>C: Short-lived registration_token
-    C->>A: POST /register with token and account fields
-    A->>D: Consume token and create account in one transaction
-    A-->>C: 201 Created
+    A-->>C: Email availability
+    C->>A: Request OTP
+    A->>D: Check limits and save HMAC plus expiry
+    A->>N: Deliver OTP through selected channel
+    N-->>C: OTP code
+    C->>A: Verify OTP
+    A->>D: Compare HMAC and consume challenge
+    A-->>C: Return one time registration token
+    C->>A: Register with token and account fields
+    A->>D: Consume token and create account atomically
+    A-->>C: Registration created
 ```
 
 ## 1. Check email
@@ -35,7 +35,7 @@ Returns `{"exists":false}` when the address is available. The OTP request checks
 
 ## 2. Request or resend a code
 
-`POST /api/v1/auth/register/request-otp`
+`POST /api/v1/auth/request-otp`
 
 ```json
 {"purpose":"register","channel":"email","destination":"person@example.com"}
@@ -45,7 +45,7 @@ Returns `{"exists":false}` when the address is available. The OTP request checks
 
 ## 3. Verify the code
 
-`POST /api/v1/auth/register/verify-otp`
+`POST /api/v1/auth/verify-otp`
 
 ```json
 {"purpose":"register","channel":"email","destination":"person@example.com","code":"012345"}

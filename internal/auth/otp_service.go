@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -14,6 +15,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type NotiChann string
+
+const (
+	EmailChann    NotiChann = "email"
+	SmsChann      NotiChann = "sms"
+	PushNotiChann NotiChann = "push"
 )
 
 var (
@@ -88,7 +97,8 @@ func (s *OTPService) Request(ctx context.Context, purpose, channel, destination 
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	// Serialize sends per destination so parallel resend requests cannot bypass limits.
-	_, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, purpose+"\x00"+channel+"\x00"+destination)
+	// can use pg default hashtextextended() method without NUL bytes value instead of destinationLockKey method
+	_, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, destinationLockKey(purpose, channel, destination))
 	if err != nil {
 		return fmt.Errorf("lock OTP destination: %w", err)
 	}
@@ -143,6 +153,19 @@ func (s *OTPService) Request(ctx context.Context, purpose, channel, destination 
 		return fmt.Errorf("deliver OTP: %w", err)
 	}
 	return nil
+}
+
+// destinationLockKey hashes length-prefixed fields so tuples cannot collide by
+// ambiguous concatenation. PostgreSQL receives only an int64, never a NUL text value.
+func destinationLockKey(purpose, channel, destination string) int64 {
+	h := sha256.New()
+	for _, value := range []string{purpose, channel, destination} {
+		var size [8]byte
+		binary.BigEndian.PutUint64(size[:], uint64(len(value)))
+		_, _ = h.Write(size[:])
+		_, _ = h.Write([]byte(value))
+	}
+	return int64(binary.BigEndian.Uint64(h.Sum(nil)[:8]))
 }
 
 func (s *OTPService) Verify(ctx context.Context, purpose, channel, destination, code string) (string, error) {

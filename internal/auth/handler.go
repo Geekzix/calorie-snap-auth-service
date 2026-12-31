@@ -3,7 +3,9 @@ package auth
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 
 	"github.com/jackc/pgerrcode"
@@ -39,6 +41,7 @@ func (h *Handler) RequestOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.otp.Request(r.Context(), in.Purpose, in.Channel, in.Destination); err != nil {
+		slog.Info("Otp reqeust received", "payload info", fmt.Sprintf("purpose: %s, chann: %s, destination: %s", in.Purpose, in.Channel, in.Destination))
 		if errors.Is(err, ErrOTPEmailUsed) {
 			writeRegisterError(w, http.StatusConflict, "account_exists", "An account with this email already exists")
 			return
@@ -51,6 +54,7 @@ func (h *Handler) RequestOTP(w http.ResponseWriter, r *http.Request) {
 			writeRegisterError(w, 429, "otp_cooldown", "Please wait before requesting another code")
 			return
 		}
+		slog.Error("Otp send failed", "error", err)
 		writeRegisterError(w, 500, "internal_error", "Could not send verification code")
 		return
 	}

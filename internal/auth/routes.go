@@ -13,8 +13,8 @@ func (h *Handler) Routes(requireAuth func(http.Handler) http.Handler) chi.Router
 		// credential-based auth
 		r.Post("/register", h.Register)
 		r.Post("/check-email", h.CheckEmail)
-		r.Post("/register/request-otp", h.RequestOTP)
-		r.Post("/register/verify-otp", h.VerifyOTP)
+		r.Post("/request-otp", h.RequestOTP)
+		r.Post("/verify-otp", h.VerifyOTP)
 		r.Post("/login", h.Login)
 		r.Post("/refresh", h.Refresh)
 
