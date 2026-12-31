@@ -21,11 +21,11 @@ import (
 func main() {
 
 	// only for local run
-	err := godotenv.Load()
-	if err != nil {
-		slog.Error("No .env file found")
-		os.Exit(1)
-	}
+	_ = godotenv.Load()
+	// if err != nil {
+	// 	slog.Error("No .env file found")
+	// 	os.Exit(1)
+	// }
 
 	logJsonHandler := slog.NewJSONHandler(os.Stdout, nil)
 	logger := slog.New(logJsonHandler).With(
