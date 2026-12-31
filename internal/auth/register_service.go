@@ -25,15 +25,22 @@ var ErrInvalidPhone = errors.New("invalid Myanmar phone number")
 var phoneSeparators = regexp.MustCompile(`[\s().-]`)
 
 type RegisterInput struct {
-	Email       string `json:"email"`
-	Phone       string `json:"phone"`
-	DisplayName string `json:"display_name"`
-	Password    string `json:"password"`
+	Email                   string `json:"email"`
+	Phone                   string `json:"phone"`
+	DisplayName             string `json:"display_name"`
+	Password                string `json:"password"`
+	RegistrationToken       string `json:"registration_token"`
+	VerificationDestination string `json:"verification_destination,omitempty"`
 }
 
-type RegisterService struct{ pool *pgxpool.Pool }
+type RegisterService struct {
+	pool *pgxpool.Pool
+	otp  *OTPService
+}
 
-func NewRegisterService(pool *pgxpool.Pool) *RegisterService { return &RegisterService{pool: pool} }
+func NewRegisterService(pool *pgxpool.Pool, otp *OTPService) *RegisterService {
+	return &RegisterService{pool: pool, otp: otp}
+}
 
 // EmailExists reports whether an email is already assigned to an account.
 func (s *RegisterService) EmailExists(ctx context.Context, email string) (bool, error) {
@@ -80,6 +87,13 @@ func (s *RegisterService) Register(ctx context.Context, in RegisterInput) (db.Us
 		return db.User{}, fmt.Errorf("begin registration: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if s.otp == nil {
+		return db.User{}, errors.New("OTP registration verification is required")
+	}
+	verifiedChannel, err := s.otp.ConsumeGrant(ctx, tx, in.Email, in.Phone, in.VerificationDestination, in.RegistrationToken)
+	if err != nil {
+		return db.User{}, err
+	}
 	q := db.New(tx)
 	role, err := q.GetRoleByName(ctx, "normal-user")
 	if err != nil {
@@ -93,6 +107,11 @@ func (s *RegisterService) Register(ctx context.Context, in RegisterInput) (db.Us
 	user, err := q.CreateUser(ctx, db.CreateUserParams{ID: uid, Email: in.Email, Phone: in.Phone, RoleID: rid, DisplayName: pgtype.Text{String: in.DisplayName, Valid: true}})
 	if err != nil {
 		return db.User{}, fmt.Errorf("create user: %w", err)
+	}
+	if verifiedChannel == "email" {
+		if _, err := tx.Exec(ctx, `UPDATE users SET email_verified_at=now() WHERE id=$1`, uid); err != nil {
+			return db.User{}, fmt.Errorf("mark email verified: %w", err)
+		}
 	}
 	provider, err := q.GetAuthProviderByCode(ctx, "local")
 	if err != nil {

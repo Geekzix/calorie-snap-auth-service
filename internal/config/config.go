@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -53,12 +54,24 @@ type DbConfig struct {
 	HealthCheckPeriod     time.Duration
 }
 
+type OTPConfig struct {
+	HMACKey              string
+	DeliveryMode         string
+	TTL                  time.Duration
+	MaxAttempts          int16
+	ResendLimit          int16
+	ResendWindow         time.Duration
+	LockDuration         time.Duration
+	RegistrationTokenTTL time.Duration
+}
+
 type Config struct {
 	HTTP            HTTPConfig
 	ShutdownTimeout time.Duration // auth server shut down timeout config
 	API             APIConfig
 	JWT             JWTConfig
 	DB              DbConfig
+	OTP             OTPConfig
 }
 
 func AppEnv() string {
@@ -145,6 +158,31 @@ func Load() (*Config, error) {
 	if dbCfg.HealthCheckPeriod, err = getEnvDuration("DB_HEALTH_CHECK_PERIOD", 1*time.Minute); err != nil {
 		return nil, err
 	}
+	otpCfg := OTPConfig{HMACKey: getEnvString("OTP_HMAC_KEY", ""), DeliveryMode: getEnvString("OTP_DELIVERY_MODE", "mock")}
+	if otpCfg.TTL, err = getEnvDuration("OTP_TTL", 5*time.Minute); err != nil {
+		return nil, err
+	}
+	if otpCfg.MaxAttempts, err = getEnvValue("OTP_MAX_ATTEMPTS", int16(5)); err != nil {
+		return nil, err
+	}
+	if otpCfg.ResendLimit, err = getEnvValue("OTP_RESEND_LIMIT", int16(5)); err != nil {
+		return nil, err
+	}
+	if otpCfg.ResendWindow, err = getEnvDuration("OTP_RESEND_WINDOW", 1*time.Hour); err != nil {
+		return nil, err
+	}
+	if otpCfg.LockDuration, err = getEnvDuration("OTP_LOCK_DURATION", 15*time.Minute); err != nil {
+		return nil, err
+	}
+	if otpCfg.RegistrationTokenTTL, err = getEnvDuration("REGISTRATION_TOKEN_TTL", 10*time.Minute); err != nil {
+		return nil, err
+	}
+	if len(otpCfg.HMACKey) < 64 || otpCfg.TTL <= 0 || otpCfg.MaxAttempts <= 0 || otpCfg.ResendLimit <= 0 || otpCfg.ResendWindow <= 0 || otpCfg.LockDuration <= 0 || otpCfg.RegistrationTokenTTL <= 0 || otpCfg.DeliveryMode != "mock" {
+		return nil, fmt.Errorf("invalid OTP configuration")
+	}
+	if AppEnv() != "dev" && AppEnv() != "development" {
+		return nil, fmt.Errorf("OTP_DELIVERY_MODE=mock is allowed only in development; configure a real notification provider")
+	}
 
 	////
 	cfg := &Config{
@@ -153,6 +191,7 @@ func Load() (*Config, error) {
 		API:             API,
 		JWT:             jwtCfg,
 		DB:              dbCfg,
+		OTP:             otpCfg,
 	}
 
 	if cfg.ShutdownTimeout, err = getEnvDuration("SHUTDOWN_TIMEOUT", 10*time.Second); err != nil {

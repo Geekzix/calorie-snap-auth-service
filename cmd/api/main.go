@@ -76,8 +76,19 @@ func main() {
 
 	slog.Info("DB successfuly connected")
 
+	otpKey, err := auth.OTPKeyFromHex(cfg.OTP.HMACKey)
+	if err != nil {
+		slog.Error("OTP configuration invalid", "error", err)
+		os.Exit(1)
+	}
+	otpService, err := auth.NewOTPService(db, otpKey, auth.DevelopmentSender{Logger: slog.Default()}, auth.OTPSettings{TTL: cfg.OTP.TTL, MaxAttempts: cfg.OTP.MaxAttempts, ResendLimit: cfg.OTP.ResendLimit, ResendWindow: cfg.OTP.ResendWindow, LockDuration: cfg.OTP.LockDuration, RegistrationTokenTTL: cfg.OTP.RegistrationTokenTTL})
+	if err != nil {
+		slog.Error("OTP service initialization failed", "error", err)
+		os.Exit(1)
+	}
+
 	handler := server.NewRouter(&server.RouterDeps{
-		AuthHandler:    auth.NewAuthHandler(auth.NewRegisterService(db)),
+		AuthHandler:    auth.NewAuthHandler(auth.NewRegisterService(db, otpService), otpService),
 		JWKSHandler:    jwtMgr.ServeJWKS,
 		AuthMiddleware: middleware.RequireAuth(jwtMgr),
 		AllowOrigins:   cfg.API.AllowOrigins,

@@ -29,6 +29,32 @@ type AuthProvider struct {
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 
+type OtpChallenge struct {
+	ID                         pgtype.UUID        `json:"id"`
+	Purpose                    string             `json:"purpose"`
+	Channel                    string             `json:"channel"`
+	Destination                string             `json:"destination"`
+	CodeHmac                   []byte             `json:"code_hmac"`
+	ExpiresAt                  pgtype.Timestamptz `json:"expires_at"`
+	AttemptCount               int16              `json:"attempt_count"`
+	MaxAttempts                int16              `json:"max_attempts"`
+	ResendCount                int16              `json:"resend_count"`
+	LockedUntil                pgtype.Timestamptz `json:"locked_until"`
+	RegistrationTokenHmac      []byte             `json:"registration_token_hmac"`
+	RegistrationTokenExpiresAt pgtype.Timestamptz `json:"registration_token_expires_at"`
+	UsedAt                     pgtype.Timestamptz `json:"used_at"`
+	CreatedAt                  pgtype.Timestamptz `json:"created_at"`
+}
+
+type OtpSendLimit struct {
+	Purpose         string             `json:"purpose"`
+	Channel         string             `json:"channel"`
+	Destination     string             `json:"destination"`
+	WindowStartedAt pgtype.Timestamptz `json:"window_started_at"`
+	SendCount       int16              `json:"send_count"`
+	LockedUntil     pgtype.Timestamptz `json:"locked_until"`
+}
+
 type RefreshToken struct {
 	ID                pgtype.UUID        `json:"id"`
 	SessionID         pgtype.UUID        `json:"session_id"`
